@@ -1,66 +1,101 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+'use client';
+import { useQuery } from "@apollo/client/react";
+import { SEARCH_CHARACTERS } from "@/features/characters/queries";
+import { SearchCharactersQuery, SearchCharactersQueryVariables } from "@/gql/graphql";
+import "./page.css";
+import { useState } from "react";
+import Characters from "./components/character/page";
+import Link from "next/link";
 
-export default function Home() {
+
+const Home = () => {
+  const [page, setPage] = useState<number>(1);
+  const [filter, setFilter] = useState<string>("");
+  const [inputValue, setInputValue] = useState("");
+  const { loading, error, data } = useQuery<
+    SearchCharactersQuery,
+    SearchCharactersQueryVariables
+  >(SEARCH_CHARACTERS, {
+    variables: {
+      "page": page,
+      "filter":{
+        "name": filter
+      }
+    },
+  });
+
+  const totalPages = data?.characters?.info?.pages || 1;
+  const getPages = () => {
+    const pages: Set<number> = new Set();
+
+    pages.add(1);
+    pages.add(page - 1);
+    pages.add(page);
+    pages.add(page + 1);
+    pages.add(totalPages);
+
+    const sortedPages: number[] = [...pages]
+      .filter(p => p >= 1 && p <= totalPages)
+      .sort((a, b) => a - b);
+
+    const result = [];
+    for (let i = 0; i < sortedPages.length; i++) {
+      if (i > 0 && sortedPages[i] - sortedPages[i - 1] > 1) {
+        result.push("...");
+      }
+      result.push(sortedPages[i]);
+    }
+    return result;
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <div className="home-container">
+        <h1>Buscador Personajes Rick y Morty</h1>
+      <input
+        type="text"
+        placeholder="Buscar personaje..."
+        value={inputValue}
+        onChange={(e) => setInputValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            setPage(1);
+            setFilter(inputValue);
+          }
+        }}
+      />
+      <div className="character-list">
+        {data?.characters?.results?.map((e) => (
+          <Link key={e?.id} href={`/character/${e?.id}`}>
+            {e && <Characters key={e?.id} character={e} />}
+          </Link>
+        ))}
+      </div>
+      <div className="paginacion">
+        <button
+          onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
+          disabled={!data?.characters?.info?.prev}>
+          Anterior
+        </button>
+
+        {getPages().map((p, index) =>
+          p === "..." ? (<p key={index}>...</p>) : (
+            <button
+              key={index}
+              onClick={() => setPage(p as number)}
+              className={`${page === p ? "activo" : ""}`}>
+              {p}
+            </button>
+          )
+        )}
+        <button
+          onClick={() => setPage((prev) => prev + 1)}
+          disabled={!data?.characters?.info?.next}
+        >
+          Siguiente
+        </button>
+      </div>
+     </div>
   );
 }
+
+export default Home;
